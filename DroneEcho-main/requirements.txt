@@ -1,0 +1,33 @@
+# DroneEcho — Python dependencies
+# Tested on Python 3.10 | Windows 11 / Linux (Ubuntu 22.04)
+#
+# Install everything:
+#   pip install -r requirements.txt
+#
+# For GPU training (optional, CUDA 11.8):
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
+#   (then install the rest below)
+
+# ── Core ML ──────────────────────────────────────────────────────────────────
+torch>=2.0.0
+torchaudio>=2.0.0
+numpy>=1.23.0
+scipy>=1.9.0
+scikit-learn>=1.2.0
+
+# ── Audio processing ─────────────────────────────────────────────────────────
+librosa>=0.10.0
+soundfile>=0.12.0
+
+# ── Object detection (YOLOv8) ────────────────────────────────────────────────
+ultralytics>=8.0.0
+
+# ── Live dashboard server ─────────────────────────────────────────────────────
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+
+# ── Live microphone input (hardware integration) ──────────────────────────────
+sounddevice>=0.4.0
+
+# ── Offline matplotlib dashboard ─────────────────────────────────────────────
+matplotlib>=3.6.0

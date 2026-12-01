@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DroneEcho — Live Dashboard</title>
+<style>
+:root {
+  --bg:       #080d18;
+  --panel:    #0b1120;
+  --panel2:   #0e1628;
+  --border:   #1a2744;
+  --border2:  #243458;
+  --text:     #cbd5e1;
+  --dim:      #3d4f6e;
+  --dim2:     #566a8a;
+  --accent:   #38bdf8;
+  --green:    #4ade80;
+  --red:      #f87171;
+  --yellow:   #fbbf24;
+  --orange:   #fb923c;
+  --purple:   #a78bfa;
+  --teal:     #2dd4bf;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── HEADER ── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  flex-shrink: 0;
+  gap: 12px;
+}
+.logo {
+  font-size: 15px;
+  font-weight: bold;
+  color: var(--text);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.logo span { color: var(--dim2); font-weight: normal; font-size: 11px; margin-left: 10px; letter-spacing: 2px; }
+.badges { display: flex; gap: 6px; flex: 1; }
+.badge {
+  padding: 2px 9px;
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  font-size: 10px;
+  color: var(--dim2);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.badge.active { border-color: var(--accent); color: var(--accent); }
+.header-right { display: flex; gap: 8px; align-items: center; }
+.conn-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--dim); display: inline-block; margin-right: 5px;
+}
+.conn-dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.conn-dot.err { background: var(--red); }
+#conn-label { font-size: 11px; color: var(--dim2); }
+select, button {
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid var(--border2);
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+}
+button:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+/* ── MAIN GRID: 3 columns ── */
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 340px 1fr 260px;
+  gap: 1px;
+  background: var(--border);
+  overflow: hidden;
+}
+.col {
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── PANELS ── */
+.panel {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+  overflow: hidden;
+}
+.panel:last-child { border-bottom: none; flex: 1; }
+.panel-title {
+  font-size: 9px;
+  color: var(--dim2);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-title span { color: var(--accent); letter-spacing: 0; font-size: 10px; }
+
+/* ── COMPASS ── */
+#compass-col { flex: none; }
+#compass-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  border-bottom: none;
+}
+#compass-canvas { width: 300px; height: 300px; display: block; }
+
+/* ── AUDIO STATUS ── */
+.audio-status {
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  padding: 7px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--border2);
+  background: var(--panel2);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.audio-status .pulse {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--dim);
+  flex-shrink: 0;
+}
+.audio-status.listening .pulse { background: var(--dim2); animation: blink 1.4s infinite; }
+.audio-status.tracking  .pulse { background: var(--yellow); animation: blink 0.6s infinite; }
+.audio-status.confirmed .pulse { background: var(--green); }
+.audio-status.listening { color: var(--dim2); }
+.audio-status.tracking  { color: var(--yellow); }
+.audio-status.confirmed { color: var(--green); border-color: var(--green); background: #0a1f0a; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* ── KV ROWS ── */
+.kv { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-top: 1px solid var(--border); }
+.kv-label { color: var(--dim2); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.kv-val   { font-size: 11px; font-weight: bold; color: var(--text); }
+
+/* ── SOUND DETECTION PANEL ── */
+.sound-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.sound-cell {
+  padding: 6px 8px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.sound-cell:nth-child(2n) { border-right: none; }
+.sound-cell:nth-last-child(-n+2) { border-bottom: none; }
+.sound-cell-label { font-size: 9px; color: var(--dim2); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
+.sound-cell-val   { font-size: 13px; font-weight: bold; }
+
+/* ── VISUAL CONFIRMATION ── */
+.vis-confirmed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: var(--panel2);
+  border: 1px solid var(--border2);
+  margin-bottom: 6px;
+}
+.vis-confirmed.yes      { border-color: var(--green);  background: #071a07; }
+.vis-confirmed.no       { border-color: var(--border2); }
+.vis-confirmed.mismatch { border-color: var(--red);    background: #1a0707; }
+.vis-icon { font-size: 16px; }
+.vis-text { flex: 1; }
+.vis-name { font-size: 13px; font-weight: bold; color: var(--green); letter-spacing: 1px; }
+.vis-name.searching { color: var(--dim2); font-size: 11px; }
+.vis-name.mismatch  { color: var(--red);  font-size: 11px; }
+.mismatch-note { font-size: 9px; color: var(--red); margin-top: 3px; letter-spacing: 0.5px; }
+.conf-bar-bg { height: 4px; background: var(--border); border-radius: 2px; margin-top: 3px; }
+.conf-bar-fg { height: 100%; border-radius: 2px; background: var(--green); transition: width 0.3s; }
+.vis-pct { font-size: 11px; color: var(--green); white-space: nowrap; }
+
+.others-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.other-tag {
+  font-size: 9px;
+  padding: 1px 6px;
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  color: var(--dim2);
+}
+
+/* ── SOURCE TAGS ── */
+.source-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.source-tag {
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  border: 1px solid var(--border2);
+}
+
+/* ── HISTORY CHART ── */
+#history-panel { flex: 1; display: flex; flex-direction: column; }
+#history-canvas { flex: 1; display: block; width: 100%; }
+
+/* ── PIPELINE TRACE ── */
+#trace-panel { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+#trace-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  padding-top: 4px;
+}
+#trace-list::-webkit-scrollbar { width: 4px; }
+#trace-list::-webkit-scrollbar-thumb { background: var(--border2); }
+.trace-entry {
+  padding: 3px 6px;
+  border-radius: 2px;
+  font-size: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  opacity: 0.85;
+}
+.trace-entry:first-child { opacity: 1; }
+.trace-step { color: var(--dim2); white-space: nowrap; flex-shrink: 0; }
+.trace-msg  { color: var(--text); line-height: 1.4; }
+.trace-entry.confirmed .trace-msg { color: var(--green); }
+.trace-entry.tracking  .trace-msg { color: var(--yellow); }
+.trace-entry.mismatch  .trace-msg { color: var(--red); }
+
+/* ── LAST EVENT ── */
+#event-panel { flex-shrink: 0; }
+#event-content { color: var(--dim2); font-size: 10px; line-height: 1.6; }
+#event-content.active { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">DroneEcho <span>ACOUSTIC DETECTION & DIRECTION FINDING</span></div>
+  <div class="badges">
+    <div class="badge active">4-MIC ARRAY</div>
+    <div class="badge active">GCC-PHAT</div>
+    <div class="badge active">CNN</div>
+    <div class="badge active">YOLO</div>
+    <div class="badge active">LSTM</div>
+  </div>
+  <div class="header-right">
+    <select id="scenario-select"><option value="">Loading...</option></select>
+    <button id="restart-btn">↺ Restart</button>
+    <span id="conn-dot" class="conn-dot"></span>
+    <span id="conn-label">Connecting...</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── LEFT COLUMN: Compass ── -->
+  <div class="col" id="compass-col">
+    <div class="panel" id="compass-panel">
+      <div class="panel-title">COMPASS VIEW <span id="step-label"></span></div>
+      <canvas id="compass-canvas" width="300" height="300"></canvas>
+    </div>
+  </div>
+
+  <!-- ── CENTER COLUMN ── -->
+  <div class="col">
+
+    <!-- Audio detection -->
+    <div class="panel">
+      <div class="panel-title">AUDIO DETECTION</div>
+      <div class="audio-status listening" id="audio-status">
+        <div class="pulse"></div>
+        <span id="audio-status-text">LISTENING FOR SOUNDS...</span>
+      </div>
+      <div class="sound-grid">
+        <div class="sound-cell">
+          <div class="sound-cell-label">Bearing</div>
+          <div class="sound-cell-val" id="s-bearing" style="color:var(--accent)">—</div>
+        </div>
+        <div class="sound-cell">
+          <div class="sound-cell-label">Direction</div>
+          <div class="sound-cell-val" id="s-direction" style="font-size:11px; color:var(--text)">—</div>
+        </div>
+        <div class="sound-cell">
+          <div class="sound-cell-label">Class</div>
+          <div class="sound-cell-val" id="s-class" style="color:var(--yellow)">—</div>
+        </div>
+        <div class="sound-cell">
+          <div class="sound-cell-label">Error</div>
+          <div class="sound-cell-val" id="s-error" style="color:var(--teal)">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual confirmation -->
+    <div class="panel">
+      <div class="panel-title">VISUAL CONFIRMATION</div>
+      <div class="vis-confirmed no" id="vis-wrap">
+        <div class="vis-icon" id="vis-icon">○</div>
+        <div class="vis-text">
+          <div class="vis-name searching" id="vis-name">searching...</div>
+          <div class="conf-bar-bg"><div class="conf-bar-fg" id="conf-bar" style="width:0%"></div></div>
+        </div>
+        <div class="vis-pct" id="vis-pct"></div>
+      </div>
+      <div class="others-list" id="vis-others"></div>
+    </div>
+
+    <!-- Camera & lane -->
+    <div class="panel">
+      <div class="panel-title">CAMERA &amp; LANE</div>
+      <div class="kv"><span class="kv-label">PAN</span>     <span class="kv-val" id="c-pan">—</span></div>
+      <div class="kv"><span class="kv-label">TILT</span>    <span class="kv-val" id="c-tilt">—</span></div>
+      <div class="kv"><span class="kv-label">LANE</span>    <span class="kv-val" id="c-lane" style="color:var(--orange)">—</span></div>
+      <div class="kv"><span class="kv-label">BRG</span>     <span class="kv-val" id="c-brg">—</span></div>
+      <div class="kv"><span class="kv-label">DRONE HDG</span><span class="kv-val" id="c-hdg" style="color:var(--dim2)">—</span></div>
+    </div>
+
+    <!-- Active sources -->
+    <div class="panel">
+      <div class="panel-title">ACTIVE SOURCES</div>
+      <div class="source-tags" id="source-tags"><span style="color:var(--dim)">—</span></div>
+    </div>
+
+    <!-- Bearing history chart -->
+    <div class="panel" id="history-panel">
+      <div class="panel-title">BEARING HISTORY <span id="lane-label"></span></div>
+      <canvas id="history-canvas"></canvas>
+    </div>
+
+  </div>
+
+  <!-- ── RIGHT COLUMN: Pipeline trace ── -->
+  <div class="col">
+    <div class="panel" id="trace-panel">
+      <div class="panel-title">PIPELINE TRACE</div>
+      <div id="trace-list">
+        <div class="trace-entry"><span class="trace-msg" style="color:var(--dim2)">Waiting for detection...</span></div>
+      </div>
+    </div>
+    <div class="panel" id="event-panel">
+      <div class="panel-title">LAST EVENT</div>
+      <div id="event-content">No events yet</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── constants ────────────────────────────────────────────────────────────────
+const SECTORS = ['N','NE','E','SE','S','SW','W','NW'];
+const CLASS_COLOR = {
+  drone:   '#f87171',
+  vehicle: '#fbbf24',
+  person:  '#38bdf8',
+  animal:  '#4ade80',
+  ambient: '#3d4f6e',
+};
+const C = {
+  bg:'#080d18', panel:'#0b1120', border:'#1a2744', text:'#cbd5e1',
+  dim:'#3d4f6e', dim2:'#566a8a', accent:'#38bdf8', green:'#4ade80',
+  red:'#f87171', yellow:'#fbbf24', orange:'#fb923c', teal:'#2dd4bf',
+};
+
+// ── state ────────────────────────────────────────────────────────────────────
+let lastFrame = null;
+let historyBearings = [];
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
+let ws;
+const connDot   = document.getElementById('conn-dot');
+const connLabel = document.getElementById('conn-label');
+
+function connect() {
+  ws = new WebSocket(`ws://${location.hostname}:8765/ws`);
+  ws.onopen  = () => { connDot.className='conn-dot ok'; connLabel.textContent='Connected'; };
+  ws.onclose = () => { connDot.className='conn-dot err'; connLabel.textContent='Reconnecting...'; setTimeout(connect,2000); };
+  ws.onerror = () => { connDot.className='conn-dot err'; connLabel.textContent='Error'; };
+  ws.onmessage = (evt) => {
+    const d = JSON.parse(evt.data);
+    if (d.type === 'init') {
+      const sel = document.getElementById('scenario-select');
+      sel.innerHTML = d.scenarios.map(s =>
+        `<option value="${s}">${s.replace(/_/g,' ')}</option>`).join('');
+      return;
+    }
+    if (d.type === 'scenario_changed') { historyBearings = []; clearTrace(); return; }
+    if (d.done) { document.getElementById('step-label').textContent='[done]'; return; }
+    lastFrame = d;
+    if (d.history) historyBearings = d.history;
+    render(d);
+  };
+}
+
+document.getElementById('restart-btn').onclick = () => {
+  historyBearings = []; clearTrace();
+  ws && ws.readyState===1 && ws.send(JSON.stringify({cmd:'restart'}));
+};
+document.getElementById('scenario-select').onchange = (e) => {
+  historyBearings = []; clearTrace();
+  ws && ws.readyState===1 && ws.send(JSON.stringify({cmd:'scenario',name:e.target.value}));
+};
+
+// ── Compass ───────────────────────────────────────────────────────────────────
+const compassCanvas = document.getElementById('compass-canvas');
+const ctx = compassCanvas.getContext('2d');
+const CW=300, CH=300, CX=150, CY=150, CR=125;
+
+function deg2rad(d) { return (d-90)*Math.PI/180; }
+
+function drawCompass(d) {
+  ctx.clearRect(0,0,CW,CH);
+
+  // outer ring fill
+  ctx.beginPath();
+  ctx.arc(CX,CY,CR+18,0,Math.PI*2);
+  ctx.fillStyle=C.panel;
+  ctx.fill();
+  ctx.strokeStyle=C.border;
+  ctx.lineWidth=1;
+  ctx.stroke();
+
+  // grid rings
+  [0.35,0.65,1.0].forEach(r => {
+    ctx.beginPath();
+    ctx.arc(CX,CY,CR*r,0,Math.PI*2);
+    ctx.strokeStyle=C.border;
+    ctx.lineWidth=0.6;
+    ctx.setLineDash([3,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // sector spokes + labels
+  SECTORS.forEach((name,i) => {
+    const a = (i*45-90)*Math.PI/180;
+    ctx.beginPath();
+    ctx.moveTo(CX,CY);
+    ctx.lineTo(CX+Math.cos(a)*(CR+1), CY+Math.sin(a)*(CR+1));
+    ctx.strokeStyle=C.dim;
+    ctx.lineWidth=0.5;
+    ctx.stroke();
+    const lx=CX+Math.cos(a)*(CR+13);
+    const ly=CY+Math.sin(a)*(CR+13);
+    ctx.fillStyle = (name==='N') ? C.accent : C.dim2;
+    ctx.font = (name==='N') ? 'bold 12px Courier New' : '11px Courier New';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(name, lx, ly);
+  });
+
+  if (!d) return;
+
+  const br   = deg2rad(d.abs_az);
+  const camR = deg2rad(d.look_bearing);
+  const fov  = 30*Math.PI/180;
+
+  // camera FOV wedge
+  ctx.beginPath();
+  ctx.moveTo(CX,CY);
+  ctx.arc(CX,CY,CR*0.9, camR-fov, camR+fov);
+  ctx.closePath();
+  ctx.fillStyle='rgba(251,191,36,0.05)';
+  ctx.fill();
+  [camR-fov, camR+fov].forEach(edge => {
+    ctx.beginPath();
+    ctx.moveTo(CX,CY);
+    ctx.lineTo(CX+Math.cos(edge)*CR*0.9, CY+Math.sin(edge)*CR*0.9);
+    ctx.strokeStyle='rgba(251,191,36,0.25)';
+    ctx.lineWidth=1;
+    ctx.setLineDash([4,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // lane arrow (orange)
+  if (d.lane_sector) {
+    const li = SECTORS.indexOf(d.lane_sector);
+    const lr = (li*45-90)*Math.PI/180;
+    const x1=CX+Math.cos(lr)*CR*0.1, y1=CY+Math.sin(lr)*CR*0.1;
+    const x2=CX+Math.cos(lr)*CR*0.62, y2=CY+Math.sin(lr)*CR*0.62;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+    ctx.strokeStyle=C.orange; ctx.lineWidth=2.5; ctx.stroke();
+    const hs=9;
+    ctx.beginPath();
+    ctx.moveTo(x2,y2);
+    ctx.lineTo(x2-hs*Math.cos(lr-0.4), y2-hs*Math.sin(lr-0.4));
+    ctx.lineTo(x2-hs*Math.cos(lr+0.4), y2-hs*Math.sin(lr+0.4));
+    ctx.closePath(); ctx.fillStyle=C.orange; ctx.fill();
+  }
+
+  // history trail
+  (d.history||[]).slice(0,-1).forEach((b,i,arr) => {
+    const alpha=0.08+0.25*(i/arr.length);
+    const r=deg2rad(b);
+    ctx.beginPath();
+    ctx.arc(CX+Math.cos(r)*CR*0.8, CY+Math.sin(r)*CR*0.8, 3.5,0,Math.PI*2);
+    ctx.fillStyle=`rgba(56,189,248,${alpha})`;
+    ctx.fill();
+  });
+
+  // secondary sources
+  if (d.sources) {
+    d.sources.slice(1).forEach(s => {
+      const r=deg2rad(s.azimuth);
+      const col=CLASS_COLOR[s.label]||C.dim;
+      ctx.beginPath();
+      ctx.arc(CX+Math.cos(r)*CR*0.75, CY+Math.sin(r)*CR*0.75, 5,0,Math.PI*2);
+      ctx.fillStyle=col+'66'; ctx.strokeStyle=col; ctx.lineWidth=1.5;
+      ctx.fill(); ctx.stroke();
+    });
+  }
+
+  // bearing arrow
+  const col = d.confirmed ? C.green : (CLASS_COLOR[d.sound_class]||C.accent);
+  const ex=CX+Math.cos(br)*CR*0.85, ey=CY+Math.sin(br)*CR*0.85;
+  ctx.beginPath(); ctx.moveTo(CX,CY); ctx.lineTo(ex,ey);
+  ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(ex,ey,8,0,Math.PI*2);
+  ctx.fillStyle=col; ctx.fill();
+  ctx.strokeStyle=C.bg; ctx.lineWidth=2; ctx.stroke();
+  // label
+  ctx.font='bold 10px Courier New'; ctx.fillStyle=col;
+  ctx.textAlign='center';
+  ctx.fillText(`${d.abs_az.toFixed(0)}°`,
+    CX+Math.cos(br)*(CR*0.85+16), CY+Math.sin(br)*(CR*0.85+16));
+
+  // centre
+  ctx.beginPath(); ctx.arc(CX,CY,4,0,Math.PI*2);
+  ctx.fillStyle=C.dim2; ctx.fill();
+}
+
+// ── History chart ─────────────────────────────────────────────────────────────
+const histCanvas = document.getElementById('history-canvas');
+const hCtx = histCanvas.getContext('2d');
+
+function resizeHistCanvas() {
+  const p = document.getElementById('history-panel');
+  histCanvas.width  = p.clientWidth - 24;
+  histCanvas.height = Math.max(80, p.clientHeight - 36);
+}
+
+function drawHistory(d) {
+  const W=histCanvas.width, H=histCanvas.height;
+  hCtx.clearRect(0,0,W,H);
+  if (historyBearings.length < 2) return;
+
+  const pad={l:34,r:10,t:8,b:20};
+  const iW=W-pad.l-pad.r, iH=H-pad.t-pad.b;
+
+  // unwrap
+  const raw=historyBearings;
+  const uw=[raw[0]];
+  for (let i=1;i<raw.length;i++) {
+    const diff=((raw[i]-raw[i-1]+180)%360)-180;
+    uw.push(uw[i-1]+diff);
+  }
+  const yMin=Math.min(...uw)-20, yMax=Math.max(...uw)+20;
+  const xOf=i=>pad.l+(i/(Math.max(raw.length,10)-1))*iW;
+  const yOf=v=>pad.t+(1-(v-yMin)/(yMax-yMin))*iH;
+
+  // lane band
+  if (d && d.lane_sector) {
+    const li=SECTORS.indexOf(d.lane_sector);
+    const ctr=uw[uw.length-1]+(((li*45-uw[uw.length-1]+180)%360)-180);
+    const y1=yOf(ctr+22.5), y2=yOf(ctr-22.5);
+    hCtx.fillStyle='rgba(251,146,60,0.07)';
+    hCtx.fillRect(pad.l, Math.min(y1,y2), iW, Math.abs(y2-y1));
+    hCtx.beginPath();
+    hCtx.moveTo(pad.l,yOf(ctr)); hCtx.lineTo(pad.l+iW,yOf(ctr));
+    hCtx.strokeStyle='rgba(251,146,60,0.35)'; hCtx.lineWidth=1;
+    hCtx.setLineDash([4,4]); hCtx.stroke(); hCtx.setLineDash([]);
+  }
+
+  // y grid
+  for (let i=0;i<=3;i++) {
+    const v=yMin+(yMax-yMin)*i/3;
+    const y=yOf(v);
+    hCtx.beginPath(); hCtx.moveTo(pad.l,y); hCtx.lineTo(pad.l+iW,y);
+    hCtx.strokeStyle=C.border; hCtx.lineWidth=0.5; hCtx.stroke();
+    hCtx.fillStyle=C.dim2; hCtx.font='9px Courier New'; hCtx.textAlign='right';
+    hCtx.fillText(Math.round(((v%360)+360)%360)+'°', pad.l-3, y+3);
+  }
+
+  // line
+  hCtx.beginPath();
+  uw.forEach((v,i)=>i===0?hCtx.moveTo(xOf(i),yOf(v)):hCtx.lineTo(xOf(i),yOf(v)));
+  hCtx.strokeStyle=C.accent; hCtx.lineWidth=1.8; hCtx.stroke();
+
+  // dots
+  uw.forEach((v,i) => {
+    const last=i===uw.length-1;
+    hCtx.beginPath();
+    hCtx.arc(xOf(i),yOf(v), last?5:2.5, 0, Math.PI*2);
+    hCtx.fillStyle=last?C.green:C.accent;
+    hCtx.fill();
+  });
+
+  hCtx.fillStyle=C.dim2; hCtx.font='9px Courier New'; hCtx.textAlign='center';
+  hCtx.fillText('step', pad.l+iW/2, H-3);
+}
+
+// ── Pipeline trace ────────────────────────────────────────────────────────────
+function clearTrace() {
+  document.getElementById('trace-list').innerHTML =
+    '<div class="trace-entry"><span class="trace-msg" style="color:var(--dim2)">Waiting for detection...</span></div>';
+}
+
+function addTrace(d) {
+  const list = document.getElementById('trace-list');
+  let cls = 'tracking';
+  let msg;
+  if (d.confirmed) {
+    cls = 'confirmed';
+    msg = `✔ ${d.sound_class} confirmed @ ${d.abs_az.toFixed(0)}° → ${d.lane_sector||'?'}`;
+  } else if (d.mismatch) {
+    cls = 'mismatch';
+    msg = `✕ ${d.sound_class} @ ${d.abs_az.toFixed(0)}° — saw ${d.mismatch} (mismatch)`;
+  } else {
+    msg = `◉ ${d.sound_class} @ ${d.abs_az.toFixed(0)}°  err=${d.error.toFixed(1)}°`;
+  }
+  const el = document.createElement('div');
+  el.className=`trace-entry ${cls}`;
+  el.innerHTML=`<span class="trace-step">s${d.step}</span><span class="trace-msg">${msg}</span>`;
+  list.prepend(el);
+  while (list.children.length > 60) list.removeChild(list.lastChild);
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render(d) {
+  document.getElementById('step-label').textContent = `[step ${d.step}]`;
+
+  // audio status banner
+  const as = document.getElementById('audio-status');
+  const at = document.getElementById('audio-status-text');
+  if (d.confirmed) {
+    as.className='audio-status confirmed';
+    at.textContent=`${d.sound_class.toUpperCase()} DETECTED & CONFIRMED`;
+  } else {
+    as.className='audio-status tracking';
+    at.textContent=`${d.sound_class.toUpperCase()} DETECTED — TRACKING`;
+  }
+
+  document.getElementById('s-bearing').textContent   = `${d.abs_az.toFixed(1)}°`;
+  document.getElementById('s-direction').textContent = `${d.came_from} → ${d.going_to}`;
+  document.getElementById('s-class').textContent     = d.sound_class;
+  document.getElementById('s-error').textContent     = `${d.error.toFixed(1)}°`;
+
+  // visual confirmation
+  const vw = document.getElementById('vis-wrap');
+  const vn = document.getElementById('vis-name');
+  const cb = document.getElementById('conf-bar');
+  const vp = document.getElementById('vis-pct');
+  const vi = document.getElementById('vis-icon');
+  // remove any old mismatch note
+  const oldNote = vw.querySelector('.mismatch-note');
+  if (oldNote) oldNote.remove();
+
+  if (d.confirmed && d.source) {
+    vw.className='vis-confirmed yes';
+    vi.textContent='✔';
+    vn.className='vis-name'; vn.textContent=`▶ ${d.source.toUpperCase()}`;
+    const pct=Math.round(d.confidence*100);
+    cb.style.width=pct+'%'; vp.textContent=pct+'%';
+  } else if (d.mismatch) {
+    vw.className='vis-confirmed mismatch';
+    vi.textContent='✕';
+    vn.className='vis-name mismatch';
+    vn.textContent=`saw ${d.mismatch.toUpperCase()} — expected ${d.sound_class}`;
+    cb.style.width='0%'; vp.textContent='';
+    const note = document.createElement('div');
+    note.className='mismatch-note';
+    note.textContent='AUDIO/VISUAL CLASS MISMATCH — NOT CONFIRMED';
+    vw.appendChild(note);
+  } else {
+    vw.className='vis-confirmed no';
+    vi.textContent='○';
+    vn.className='vis-name searching'; vn.textContent='searching...';
+    cb.style.width='0%'; vp.textContent='';
+  }
+
+  const others=(d.all_objects||[]).slice(0,4);
+  document.getElementById('vis-others').innerHTML=others.map(o=>
+    `<span class="other-tag">◦ ${o.class} ${Math.round(o.confidence*100)}%</span>`
+  ).join('');
+
+  // camera & lane
+  document.getElementById('c-pan').textContent  = `${d.pan.toFixed(1)}°`;
+  document.getElementById('c-tilt').textContent = `${d.tilt.toFixed(1)}°`;
+  document.getElementById('c-lane').textContent = d.lane_sector ? `${d.lane_sector} (~${d.lane_bearing}°)` : '...';
+  document.getElementById('c-brg').textContent  = `${d.look_bearing.toFixed(1)}°`;
+  document.getElementById('c-hdg').textContent  = `${d.drone_heading.toFixed(0)}°`;
+
+  // source tags
+  const tags=document.getElementById('source-tags');
+  if (d.sources && d.sources.length) {
+    tags.innerHTML=(d.sources||[]).map(s => {
+      const col=CLASS_COLOR[s.label]||'#666';
+      return `<span class="source-tag" style="border-color:${col};color:${col}">${s.label} ${s.azimuth.toFixed(0)}°</span>`;
+    }).join('');
+  } else {
+    tags.innerHTML='<span style="color:var(--dim)">—</span>';
+  }
+
+  // lane label on chart
+  document.getElementById('lane-label').textContent=
+    d.lane_sector ? `→ predicted: ${d.lane_sector}` : '';
+
+  // last event
+  const ev=document.getElementById('event-content');
+  ev.className='active';
+  ev.textContent=d.confirmed
+    ? `Step ${d.step}: ${d.sound_class} confirmed at ${d.abs_az.toFixed(0)}° (${d.came_from}→${d.going_to}), heading ${d.lane_sector||'?'}`
+    : `Step ${d.step}: ${d.sound_class} at ${d.abs_az.toFixed(0)}°, err=${d.error.toFixed(1)}°`;
+
+  addTrace(d);
+  drawCompass(d);
+  drawHistory(d);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => { resizeHistCanvas(); lastFrame && render(lastFrame); });
+resizeHistCanvas();
+drawCompass(null);
+connect();
+</script>
+</body>
+</html>
